@@ -354,8 +354,9 @@ void optics_gfx_buffer_release(optics_gfx_buffer *b) {
         if (b->upload_next)
             b->upload_next->upload_prev = b->upload_prev;
         if (b->bindless_storage != OPTICS_GFX_BINDLESS_INVALID) {
-            slot_free(d->storage_buf_bits, NATIVE_STORAGE_BUF_CAP,
-                      optics_gfx_bindless_handle_slot(b->bindless_storage));
+            const uint32_t slot = optics_gfx_bindless_handle_slot(b->bindless_storage);
+            native_bindless_buffer_unregister(d->gpu, slot);
+            slot_free(d->storage_buf_bits, NATIVE_STORAGE_BUF_CAP, slot);
             b->bindless_storage = OPTICS_GFX_BINDLESS_INVALID;
         }
         native_bindless_buffer_free_mirror(b->gpu_mirror);
@@ -523,6 +524,7 @@ void optics_gfx_bindless_release(optics_gfx_device *d, optics_gfx_bindless_handl
         if (b->bindless_storage == h)
             b->bindless_storage = OPTICS_GFX_BINDLESS_INVALID;
     }
+    native_bindless_buffer_unregister(d->gpu, slot);
     slot_free(d->storage_buf_bits, NATIVE_STORAGE_BUF_CAP, slot);
     optics_gfx_platform_mutex_unlock(&d->lock);
 }
@@ -608,12 +610,20 @@ optics_gfx_result optics_gfx_bindless_compute_create(optics_gfx_device *d,
         return OPTICS_GFX_ERROR_INVALID_ARGUMENT;
     if (desc->next || !optics_gfx_compute_pipeline_supported(d, desc->format))
         return OPTICS_GFX_ERROR_UNSUPPORTED;
+    uint32_t wg[3] = {desc->workgroup_size[0], desc->workgroup_size[1], desc->workgroup_size[2]};
+    if (!wg[0] && !wg[1] && !wg[2]) {
+        wg[0] = 8;
+        wg[1] = 8;
+        wg[2] = 1;
+    } else if (!wg[0] || !wg[1] || !wg[2] || wg[0] > 1024 || wg[1] > 1024 || wg[2] > 1024) {
+        return OPTICS_GFX_ERROR_INVALID_ARGUMENT;
+    }
     optics_gfx_compute_pipeline *p = optics_gfx_internal_alloc(d, sizeof *p);
     if (!p)
         return OPTICS_GFX_ERROR_OUT_OF_MEMORY;
     optics_gfx_platform_mutex_lock(&d->lock);
-    const optics_gfx_result r =
-        native_bindless_pipeline_create(d->gpu, desc->code, desc->code_bytes, &p->gpu);
+    const optics_gfx_result r = native_bindless_pipeline_create(
+        d->gpu, desc->code, desc->code_bytes, desc->entry_point, wg, &p->gpu);
     optics_gfx_platform_mutex_unlock(&d->lock);
     if (r != OPTICS_GFX_OK) {
         optics_gfx_internal_free(d, p);

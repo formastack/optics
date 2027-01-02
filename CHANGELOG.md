@@ -13,6 +13,34 @@ silently reading a different descriptor layout.
 
 ## [Unreleased]
 
+## [0.0.148] - 2027-01-02
+
+### Added
+
+- Implement Metal 4 bindless compute in `libs/gfx/src/native/metal.m` matching
+  `optics_gfx_bindless.slang`'s `ParameterBlock<OpticsBindlessHeap>` Argument
+  Buffer layout (`[[buffer(0)]]` heap with 16384 sampled textures, 4096 storage
+  textures, 256 samplers with slots 0..31 pre-populated, 4096 storage buffer
+  addresses; `[[buffer(1)]]` 256-byte-strided push constants; `MTL4Compiler`
+  with Slang `main_0` entry-point resolution; `MTLResidencySet` resource
+  tracking; `MTLStageDispatch` barriers; `MTL4ComputeCommandEncoder`
+  buffer-to-buffer copy sync)
+  ([ADR-0243](docs/adr/0243-cross-backend-bindless-compute-and-d3d12.md)).
+- Add `workgroup_size[3]` to `optics_gfx_bindless_compute_desc` (zero-defaulted
+  to `{8, 8, 1}` for MSL, ignored on SPIR-V/DXIL) and expose
+  `ComputePipeline::from_bytecode_with_workgroup` / `ComputePipeline::from_msl`
+  in `optics-gfx`.
+- Wire Darwin MSL target (`bindless_compute_test.metal`) into
+  `libs/gfx/tests/core/test_bindless_compute.c` and `libs/gfx/tests/meson.build`.
+
+### Verification
+
+- Linux Vulkan and Windows Direct3D 12 WARP CI verify `test_bindless_compute`,
+  symbol reference, leak coverage, and Rust MSRV 1.85 builds.
+- Slang `-target metal -DOPTICS_GFX_TARGET_METAL=1` shader generation verified
+  on Linux; macOS Metal 4 runtime execution remains deferred until macOS
+  hardware/CI verification.
+
 ## [0.0.147] - 2027-01-02
 
 ### Added

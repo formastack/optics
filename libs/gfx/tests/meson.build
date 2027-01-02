@@ -79,10 +79,20 @@ foreach name, deps : {
   test(name, exe, suite : 'unit')
 endforeach
 
-if (gfx_vulkan or gfx_system == 'windows') and not bundled
-  bc_target = gfx_vulkan ? 'spirv' : 'dxil'
-  bc_ext = gfx_vulkan ? 'spv' : 'dxil'
-  bc_flags = gfx_vulkan ? ['-profile', 'spirv_1_6', '-Wno-41012'] : ['-profile', 'sm_6_6', '-DOPTICS_GFX_TARGET_DXIL=1']
+if (gfx_vulkan or gfx_system == 'windows' or gfx_system == 'darwin') and not bundled
+  if gfx_vulkan
+    bc_target = 'spirv'
+    bc_ext = 'spv'
+    bc_flags = ['-profile', 'spirv_1_6', '-Wno-41012']
+  elif gfx_system == 'windows'
+    bc_target = 'dxil'
+    bc_ext = 'dxil'
+    bc_flags = ['-profile', 'sm_6_6', '-DOPTICS_GFX_TARGET_DXIL=1']
+  else
+    bc_target = 'metal'
+    bc_ext = 'metal'
+    bc_flags = ['-DOPTICS_GFX_TARGET_METAL=1', '-DOPTICS_GFX_BUFFER_WRITES=1']
+  endif
   bc_shader = custom_target('bindless_compute_test_' + bc_ext,
     input : 'core/bindless_compute_test.slang',
     output : 'bindless_compute_test.' + bc_ext,

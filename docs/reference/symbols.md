@@ -227,7 +227,7 @@ For the shape of the API (object model, lifecycle, error model), see
 | `optics_gfx_image_bindless_handle` | Sampled bindless handle for this image (binding 0 / t0 space1), or OPTICS_GFX_BINDLESS_INVALID if the image has no sampled bindless slot. |
 | `optics_gfx_image_bindless_storage_handle` | Storage bindless handle for this image (binding 1 / u0 space2), valid for images created with OPTICS_GFX_IMAGE_USAGE_COMPUTE_WRITE. |
 | `optics_gfx_compute_pipeline_supported` | True when `d` can compile and execute bindless compute shaders in `format`. |
-| `optics_gfx_bindless_compute_create` | Create a bindless compute pipeline from SPIR-V (Vulkan) or DXIL (D3D12). |
+| `optics_gfx_bindless_compute_create` | Create a bindless compute pipeline from SPIR-V (Vulkan), DXIL (D3D12), or MSL (Metal). |
 | `optics_gfx_bindless_compute_retain` |  |
 | `optics_gfx_bindless_compute_release` |  |
 | `optics_gfx_bindless_compute_submit` | Submit an ordered batch of bindless compute dispatches on one device with automatic memory barriers between dispatches (ADR-0243). |

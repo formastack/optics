@@ -10,6 +10,11 @@ static const uint8_t shader_code[] = {
 #embed "bindless_compute_test.dxil"
 };
 static const optics_gfx_compute_bytecode_format shader_format = OPTICS_GFX_COMPUTE_BYTECODE_DXIL;
+#elif defined(__APPLE__)
+static const uint8_t shader_code[] = {
+#embed "bindless_compute_test.metal"
+};
+static const optics_gfx_compute_bytecode_format shader_format = OPTICS_GFX_COMPUTE_BYTECODE_MSL;
 #else
 alignas(4) static const uint8_t shader_code[] = {
 #embed "bindless_compute_test.spv"
@@ -62,6 +67,9 @@ int main(void) {
     pdesc.code = shader_code;
     pdesc.code_bytes = sizeof shader_code;
     pdesc.push_constant_bytes = sizeof(probe_push);
+    pdesc.workgroup_size[0] = 8;
+    pdesc.workgroup_size[1] = 8;
+    pdesc.workgroup_size[2] = 1;
     optics_gfx_compute_pipeline *pipe = nullptr;
     OT_REQUIRE(optics_gfx_bindless_compute_create(device, &pdesc, &pipe) == OPTICS_GFX_OK);
 

@@ -237,7 +237,7 @@ pub enum ComputeBytecodeFormat {
     Spirv,
     /// Direct3D 12 Shader Model 6.6 DXIL.
     Dxil,
-    /// Metal 3/4 MSL (reserved).
+    /// Metal 3/4 MSL (UTF-8 source).
     Msl,
 }
 
@@ -253,7 +253,8 @@ impl ComputeBytecodeFormat {
     }
 }
 
-/// Reusable bindless compute pipeline compiled from SPIR-V (Vulkan) or DXIL (D3D12) (ADR-0242 / ADR-0243).
+/// Reusable bindless compute pipeline compiled from SPIR-V (Vulkan), DXIL (D3D12), or MSL (Metal)
+/// (ADR-0242 / ADR-0243).
 pub struct ComputePipeline {
     raw: *mut sys::optics_gfx_compute_pipeline,
 }
@@ -270,12 +271,27 @@ impl ComputePipeline {
         unsafe { sys::optics_gfx_compute_pipeline_supported(device.raw, format.raw()) }
     }
 
-    /// Creates a bindless compute pipeline from backend bytecode (`Spirv` on Vulkan, `Dxil` on D3D12).
+    /// Creates a bindless compute pipeline from backend bytecode (`Spirv`, `Dxil`, or `Msl`).
+    /// For `Msl` shaders whose threadgroup size differs from `[8, 8, 1]`, prefer
+    /// [`Self::from_bytecode_with_workgroup`] or [`Self::from_msl`].
     pub fn from_bytecode(
         device: &Device,
         format: ComputeBytecodeFormat,
         code: &[u8],
         push_constant_bytes: u32,
+    ) -> Result<Self, Error> {
+        Self::from_bytecode_with_workgroup(device, format, code, push_constant_bytes, [0, 0, 0])
+    }
+
+    /// Creates a bindless compute pipeline with an explicit `[x, y, z]` threadgroup size
+    /// (used by Metal MSL where `[numthreads]` is not embedded in shader source; ignored on
+    /// SPIR-V and DXIL; `[0, 0, 0]` defaults to `[8, 8, 1]`).
+    pub fn from_bytecode_with_workgroup(
+        device: &Device,
+        format: ComputeBytecodeFormat,
+        code: &[u8],
+        push_constant_bytes: u32,
+        workgroup_size: [u32; 3],
     ) -> Result<Self, Error> {
         let desc = sys::optics_gfx_bindless_compute_desc {
             type_: sys::optics_gfx_struct_type::OPTICS_GFX_TYPE_BINDLESS_COMPUTE_DESC,
@@ -285,6 +301,7 @@ impl ComputePipeline {
             code_bytes: code.len(),
             entry_point: std::ptr::null(),
             push_constant_bytes,
+            workgroup_size,
         };
         let mut raw = std::ptr::null_mut();
         // SAFETY: `code` is borrowed only during creation.
@@ -326,6 +343,23 @@ impl ComputePipeline {
             ComputeBytecodeFormat::Dxil,
             dxil_bytes,
             push_constant_bytes,
+        )
+    }
+
+    /// Creates a Metal 4 bindless compute pipeline from UTF-8 MSL source bytes with explicit
+    /// `workgroup_size` (`[x, y, z]` threads per threadgroup matching Slang `[numthreads]`).
+    pub fn from_msl(
+        device: &Device,
+        msl_bytes: &[u8],
+        push_constant_bytes: u32,
+        workgroup_size: [u32; 3],
+    ) -> Result<Self, Error> {
+        Self::from_bytecode_with_workgroup(
+            device,
+            ComputeBytecodeFormat::Msl,
+            msl_bytes,
+            push_constant_bytes,
+            workgroup_size,
         )
     }
 

@@ -71,7 +71,7 @@ typedef struct optics_gfx_rect {
 
 #define OPTICS_GFX_VERSION_MAJOR 0
 #define OPTICS_GFX_VERSION_MINOR 0
-#define OPTICS_GFX_VERSION_PATCH 147
+#define OPTICS_GFX_VERSION_PATCH 148
 
 /* Packed integer version, monotonic: bits 16..23 major, 8..15 minor,
  * 0..7 patch. 0.0.1 == 0x00000001; 1.2.3 == 0x00010203. */
@@ -1987,7 +1987,7 @@ typedef struct optics_gfx_compute_pipeline optics_gfx_compute_pipeline;
 typedef enum optics_gfx_compute_bytecode_format : uint32_t {
     OPTICS_GFX_COMPUTE_BYTECODE_SPIRV = 0, /* Vulkan 1.3 SPIR-V (4-byte aligned) */
     OPTICS_GFX_COMPUTE_BYTECODE_DXIL = 1,  /* Direct3D 12 SM 6.6 DXIL */
-    OPTICS_GFX_COMPUTE_BYTECODE_MSL = 2,   /* Metal 3/4 MSL (reserved) */
+    OPTICS_GFX_COMPUTE_BYTECODE_MSL = 2,   /* Metal 3/4 MSL (UTF-8 source) */
 } optics_gfx_compute_bytecode_format;
 
 typedef struct optics_gfx_bindless_compute_desc {
@@ -1996,8 +1996,11 @@ typedef struct optics_gfx_bindless_compute_desc {
     optics_gfx_compute_bytecode_format format;
     const void *code;
     size_t code_bytes;
-    const char *entry_point;      /* nullptr => "main" */
+    const char *entry_point;      /* nullptr => "main" (or "main_0" in Slang MSL) */
     uint32_t push_constant_bytes; /* Multiple of 4, up to OPTICS_GFX_PUSH_CONSTANT_BYTES. */
+    /* Threads per threadgroup for backends whose shader source omits [numthreads]
+     * (Metal MSL). All-zero defaults to {8, 8, 1}. Ignored for SPIR-V and DXIL. */
+    uint32_t workgroup_size[3];
 } optics_gfx_bindless_compute_desc;
 
 #define OPTICS_GFX_BINDLESS_COMPUTE_DESC_INIT {.type = OPTICS_GFX_TYPE_BINDLESS_COMPUTE_DESC}
@@ -2016,7 +2019,7 @@ OPTICS_GFX_NODISCARD OPTICS_GFX_API bool
 optics_gfx_compute_pipeline_supported(const optics_gfx_device *d,
                                       optics_gfx_compute_bytecode_format format);
 
-/* Create a bindless compute pipeline from SPIR-V (Vulkan) or DXIL (D3D12). */
+/* Create a bindless compute pipeline from SPIR-V (Vulkan), DXIL (D3D12), or MSL (Metal). */
 OPTICS_GFX_NODISCARD OPTICS_GFX_API optics_gfx_result optics_gfx_bindless_compute_create(
     optics_gfx_device *d, const optics_gfx_bindless_compute_desc *desc,
     optics_gfx_compute_pipeline **out);

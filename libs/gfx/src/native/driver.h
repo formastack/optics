@@ -99,16 +99,19 @@ typedef struct native_bindless_dispatch {
     uint32_t group_x, group_y, group_z;
 } native_bindless_dispatch;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 constexpr bool native_supports_bindless_compute = true;
 bool native_bindless_supported(native_device *, optics_gfx_compute_bytecode_format);
 optics_gfx_result native_bindless_pipeline_create(native_device *, const uint8_t *code,
-                                                  size_t code_bytes, native_bindless_pipeline **);
+                                                  size_t code_bytes, const char *entry_point,
+                                                  const uint32_t workgroup_size[3],
+                                                  native_bindless_pipeline **);
 void native_bindless_pipeline_destroy(native_bindless_pipeline *);
 optics_gfx_result native_bindless_buffer_register(native_device *, void *resource, size_t size,
                                                   optics_gfx_buffer_location location,
                                                   uint64_t offset, uint64_t range, uint32_t slot,
                                                   void **out_mirror);
+void native_bindless_buffer_unregister(native_device *, uint32_t slot);
 void native_bindless_buffer_free_mirror(void *mirror);
 optics_gfx_result native_bindless_buffer_copy_sync(native_device *, void *dst_res, void *src_res,
                                                    size_t bytes);
@@ -128,7 +131,8 @@ static inline bool native_bindless_supported(native_device *, optics_gfx_compute
     return false;
 }
 static inline optics_gfx_result native_bindless_pipeline_create(native_device *, const uint8_t *,
-                                                                size_t,
+                                                                size_t, const char *,
+                                                                const uint32_t[3],
                                                                 native_bindless_pipeline **) {
     return OPTICS_GFX_ERROR_UNSUPPORTED;
 }
@@ -139,6 +143,7 @@ static inline optics_gfx_result native_bindless_buffer_register(native_device *,
                                                                 void **) {
     return OPTICS_GFX_ERROR_UNSUPPORTED;
 }
+static inline void native_bindless_buffer_unregister(native_device *, uint32_t) {}
 static inline void native_bindless_buffer_free_mirror(void *) {}
 static inline optics_gfx_result native_bindless_buffer_copy_sync(native_device *, void *, void *,
                                                                  size_t) {

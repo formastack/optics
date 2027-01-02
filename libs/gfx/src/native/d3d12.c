@@ -860,8 +860,11 @@ bool native_bindless_supported(native_device *d, optics_gfx_compute_bytecode_for
 }
 
 optics_gfx_result native_bindless_pipeline_create(native_device *d, const uint8_t *code,
-                                                  size_t code_bytes,
+                                                  size_t code_bytes, const char *entry_point,
+                                                  const uint32_t workgroup_size[3],
                                                   native_bindless_pipeline **out) {
+    (void)entry_point;
+    (void)workgroup_size;
     *out = nullptr;
     optics_gfx_result r = ensure_bindless(d);
     if (r != OPTICS_GFX_OK)
@@ -925,6 +928,11 @@ optics_gfx_result native_bindless_buffer_register(native_device *d, void *resour
         d->device, uav_res, nullptr, &uav,
         heap_cpu_at(d->bindless_heap, d->cbv_srv_uav_inc, BINDLESS_STORAGE_BUF_BASE + slot));
     return native_device_status(d);
+}
+
+void native_bindless_buffer_unregister(native_device *d, uint32_t slot) {
+    (void)d;
+    (void)slot;
 }
 
 void native_bindless_buffer_free_mirror(void *mirror) {

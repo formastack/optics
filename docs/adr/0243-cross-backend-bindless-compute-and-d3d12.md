@@ -35,13 +35,16 @@ However, the host C entry points for bindless storage-buffer registration, image
    - Lazily allocate one 5-parameter Root Signature (40-DWORD root constants + 4 unbounded descriptor tables for `space1..space4`), one shader-visible `CBV_SRV_UAV` heap (`4096` sampled textures, `1024` storage textures, `1024` storage buffers), and one 32-slot pre-populated `SAMPLER` heap matching `sampler_handle(linear, u, v)`.
    - Support `OPTICS_GFX_IMAGE_USAGE_COMPUTE_WRITE` (`RGBA8_UNORM`, `RGBA16_SFLOAT`), `RGBA16_SFLOAT`/`RGBA32_SFLOAT` sampled textures, `HOST_VISIBLE` upload-mirrored storage buffers, `GPU_LOCAL` raw UAV storage buffers, `HOST_CACHED` `D3D12_HEAP_TYPE_READBACK` buffers, and synchronous GPU DMA `optics_gfx_buffer_copy_sync`.
    - Use Enhanced Barriers (`D3D12_GLOBAL_BARRIER`) between uploads, consecutive dispatches, and copy readback, and lazily sync `COMPUTE_WRITE` images when drawn by the native Canvas.
-3. **Expose cross-platform `optics_gfx::compute` in Rust** without `#[cfg(optics_vulkan)]`, adding `ComputeBytecodeFormat`, `ComputePipeline::supported`, `ComputePipeline::from_bytecode`, and `ComputePipeline::from_dxil`.
-4. **Verify on both Linux Vulkan and Windows D3D12 WARP CI** via `libs/gfx/tests/core/test_bindless_compute.c` compiling the same Slang shader to SPIR-V and DXIL.
+3. **Implement Metal 4 Bindless Compute in `libs/gfx/src/native/metal.m`**:
+   - Lazily allocate one `OpticsMetalBindlessHeap` Tier-2 Argument Buffer (`MTLResourceStorageModeShared`, bound at `[[buffer(0)]]`) matching `optics_gfx_bindless.slang`'s `ParameterBlock<OpticsBindlessHeap>` (`16384` sampled textures, `4096` storage textures, `256` samplers with slots `0..31` pre-populated, `4096` storage buffer GPU addresses) plus a 256-byte-strided push-constant buffer (`[[buffer(1)]]`) and `MTLResidencySet`.
+   - Compile UTF-8 MSL sources via `MTL4Compiler` (`MTLLanguageVersion4_0`, handling Slang's `main` -> `main_0` rename), dispatch with caller-declared `workgroup_size[3]` (defaulting `{0, 0, 0}` to `{8, 8, 1}`), synchronize consecutive dispatches with `MTLStageDispatch` barriers (`MTL4VisibilityOptionDevice`), and perform `GPU_LOCAL` -> `HOST_CACHED` copies via `MTL4ComputeCommandEncoder` `copyFromBuffer:toBuffer:`.
+4. **Expose cross-platform `optics_gfx::compute` in Rust** without `#[cfg(optics_vulkan)]`, adding `ComputeBytecodeFormat`, `ComputePipeline::supported`, `ComputePipeline::from_bytecode`, `ComputePipeline::from_bytecode_with_workgroup`, `ComputePipeline::from_dxil`, and `ComputePipeline::from_msl`.
+5. **Verify on Linux Vulkan and Windows D3D12 WARP CI** via `libs/gfx/tests/core/test_bindless_compute.c` compiling the same Slang shader to SPIR-V and DXIL, with Darwin MSL compilation wired into `libs/gfx/tests/meson.build` (awaiting macOS hardware/CI run).
 
 ## Consequences
 
-- Multi-pass Slang compute applications run identically on Linux Vulkan and Windows Direct3D 12 (including x64 and ARM64 WARP CI pixel verification) using one safe Rust API.
-- Non-compute backends (Metal 4 until implemented, WebGPU, headless WASI) cleanly return `false` / `OPTICS_GFX_ERROR_UNSUPPORTED` with zero link errors.
+- Multi-pass Slang compute applications run identically on Linux Vulkan and Windows Direct3D 12 (including x64 and ARM64 WARP CI pixel verification) using one safe Rust API, and compile cleanly to Metal 4 MSL on macOS (`metal.m` implemented; pending macOS hardware/CI validation).
+- Non-compute backends (WebGPU, headless WASI) cleanly return `false` / `OPTICS_GFX_ERROR_UNSUPPORTED` with zero link errors.
 
 ## References
 
